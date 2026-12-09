@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>執行業務報酬單產生器</title>
+<meta name="claude:search" content="線上填寫執行業務報酬單（勞務報酬單）並產生 A4 PDF 的工具。左側填寫領款人資料、勞務內容與金額，自動試算代扣所得稅與二代健保補充保費、轉成國字大寫，可在手寫板上簽名並附上身分證影本。右側即時預覽 A4 版面，所有資料只在瀏覽器內處理。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、精準的行政文件感，像一本排版講究的灰階型錄
+   IDEA: 表單本身就是一張紙本單據的延伸：底線式欄位、粗黑分隔線、灰色區塊標題，與 PDF 同一套語言
+   PICTURE: 右側灰色「桌面」上的 A4 紙本預覽是主角
+   COLOUR and TYPE: 純灰階：#111 墨黑、#6b6b6b 次要、#d6d6d6 細線、#e6e6e6 區塊灰；Noto Sans TC 黑體，標題 700、數字等寬
+   LAYOUT: 頂部標題列；雙欄（表單 / 黏性預覽桌面），900px 以下單欄 */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f2,#0e0e0e);--panel:light-dark(#fff,#181818);--ink:light-dark(#111,#ededed);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d6d6d6,#333);--band:light-dark(#e6e6e6,#262626);--desk:light-dark(#dcdcdc,#050505);--inv:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding:22px max(3vw,16px) 18px;background:var(--bg);border-bottom:3px solid var(--ink);position:sticky;top:0;z-index:5}
+.top h1{margin:0;font:700 clamp(24px,3vw,32px)/1.1 inherit;letter-spacing:.04em}
+.top p{margin:6px 0 0;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.top p::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 20px;border-radius:2px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:500;letter-spacing:.04em;transition:background .15s,color .15s}
+.btn:hover{background:var(--band)}
+.btn.pri{background:var(--ink);color:var(--inv)}
+.btn.pri:hover{background:color-mix(in srgb,var(--ink) 82%,var(--bg))}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.btn[disabled]{opacity:.55;cursor:wait}
+.wrap{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:28px max(3vw,16px) 56px;max-width:1520px;margin:0 auto;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.top{position:static}}
+</style>
+<header class="top">
+  <div><h1>執行業務報酬單</h1><p>資料只在你的瀏覽器中處理，不會上傳到任何伺服器</p></div>
+  <div class="acts">
+    <button class="btn" id="reset" type="button">清除全部</button>
+    <button class="btn pri" id="pdf" type="button">下載 PDF</button>
+  </div>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<main class="wrap">
+<style>
+.form{display:grid;gap:28px}
+fieldset{margin:0;border:0;border-top:3px solid var(--ink);background:transparent;padding:0}
+legend{display:block;width:100%;float:left;margin:0 0 18px;padding:9px 12px;background:var(--band);font-weight:700;font-size:16px;letter-spacing:.06em;line-height:1.4}
+legend+*{clear:both}
+.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 20px;clear:both}
+.g .w{grid-column:1/-1}
+label.f{display:grid;gap:2px;font-size:12.5px;color:var(--mut);letter-spacing:.03em}
+label.f input,label.f select{font-size:16px;min-height:42px;padding:6px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);transition:border-color .15s}
+label.f input:hover,label.f select:hover{border-bottom-color:var(--mut)}
+label.f input:focus,label.f select:focus{outline:0;border-bottom:2px solid var(--ink);padding-bottom:5px}
+label.f input:disabled{color:var(--mut)}
+input::placeholder{color:light-dark(#b3b3b3,#555)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;clear:both}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:2px;font-size:14px;background:var(--panel);transition:background .15s,border-color .15s}
+.chip span::before{content:"";width:10px;height:10px;border:1.5px solid var(--mut);flex:none}
+.chip input[type=radio]+span::before{border-radius:50%}
+.chip:hover span{border-color:var(--mut)}
+.chip input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--inv)}
+.chip input:checked+span::before{background:var(--inv);border-color:var(--inv)}
+.chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:3px}
+.sub{font-size:12.5px;color:var(--mut);margin:4px 0 0;letter-spacing:.03em}
+.warn{font-size:13px;font-weight:700;color:var(--ink)}
+.warn:not(:empty)::before{content:"! ";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;background:var(--ink);color:var(--inv);border-radius:50%;font-size:12px}
+.calc{display:grid;gap:6px;margin-top:4px;padding:16px;border:1px solid var(--line);background:var(--panel)}
+.calc .r{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:14px;flex-wrap:wrap}
+.calc .r span{color:var(--mut)}
+.calc .r b{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.calc .net{margin-top:6px;border-top:3px solid var(--ink);padding-top:10px}
+.calc .net span{color:var(--ink);font-weight:700}
+.calc .net b{font-size:clamp(26px,3vw,32px);font-weight:700;letter-spacing:.01em}
+.calc .net b::before{content:"NT$ ";font-size:13px;font-weight:500;color:var(--mut)}
+.ov{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);margin:-2px 0 6px}
+.ov input[type=number]{width:110px;min-height:32px;padding:2px 4px;border:0;border-bottom:1px solid var(--line);background:transparent}
+.ov input[type=number]:disabled{opacity:.5}
+.tick{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}
+.tick input{width:18px;height:18px;accent-color:light-dark(#111,#ededed)}
+.pad{position:relative;border:1px solid var(--line);background:#fff;touch-action:none;margin-top:8px}
+.pad canvas{display:block;width:100%;height:190px;cursor:crosshair}
+.pad .hint{position:absolute;inset:auto 0 12px;text-align:center;color:#a0a0a0;font-size:12.5px;letter-spacing:.1em;pointer-events:none}
+.pad .base{position:absolute;left:24px;right:24px;bottom:42px;border-top:1px solid #111;pointer-events:none}
+.pad .base::before{content:"×";position:absolute;left:0;top:-26px;font-size:18px;color:#111}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.row .btn{min-height:38px;padding:0 14px;font-size:13.5px;border-width:1px}
+.row select{min-height:36px;border:1px solid var(--line);border-radius:2px;background:var(--panel);padding:0 6px}
+.ups{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.up{display:grid;place-items:center;aspect-ratio:1.586;border:1px dashed var(--mut);border-radius:10px;cursor:pointer;overflow:hidden;font-size:13.5px;color:var(--mut);position:relative;background:var(--panel);transition:border-color .15s}
+.up:hover{border-color:var(--ink);color:var(--ink)}
+.up span::before{content:"+";display:block;text-align:center;font-size:26px;font-weight:300;line-height:1;margin-bottom:4px}
+.up img{width:100%;height:100%;object-fit:contain;background:#fff;filter:grayscale(1)}
+.up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.up .x{position:absolute;top:8px;right:8px;z-index:2;min-height:30px;padding:0 10px;font-size:12px;border-radius:2px;border:0;background:#111;color:#fff;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--inv);padding:12px 18px;border-radius:2px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<form class="form" id="form" autocomplete="off" onsubmit="return false">
+  <fieldset>
+    <legend>單據資訊</legend>
+    <div class="g">
+      <label class="f">填表日期<input type="date" name="fillDate"></label>
+      <label class="f">單號<input name="no" placeholder="例：2026-0012"></label>
+      <label class="f">日期格式<select name="era"><option value="roc">民國年</option><option value="ad">西元年</option></select></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>領款人基本資料</legend>
+    <div class="g">
+      <label class="f">姓名<input name="name" autocomplete="off"></label>
+      <label class="f">聯絡電話<input name="phone" inputmode="tel"></label>
+      <div class="w chips" role="group" aria-label="身分">
+        <label class="chip"><input type="radio" name="nat" value="tw" checked><span>本國籍</span></label>
+        <label class="chip"><input type="radio" name="nat" value="f183"><span>外國籍 在台滿183天</span></label>
+        <label class="chip"><input type="radio" name="nat" value="fn"><span>外國籍 在台未滿183天</span></label>
+      </div>
+      <label class="f">身分證字號<input name="idno" maxlength="10" style="text-transform:uppercase"></label>
+      <label class="f">居留證／護照 NO.<input name="passport"></label>
+      <div class="w warn" id="idWarn"></div>
+      <label class="f w">戶籍地址<input name="addr1"></label>
+      <label class="f w">通訊地址<input name="addr2"></label>
+      <label class="tick w"><input type="checkbox" name="same"> 通訊地址同戶籍地址</label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>勞務內容</legend>
+    <div class="g">
+      <label class="f w">專案名稱<input name="project"></label>
+      <label class="f">專案代號<input name="code"></label>
+      <span></span>
+      <label class="f">期間起<input type="date" name="from"></label>
+      <label class="f">期間迄<input type="date" name="to"></label>
+      <p class="sub w" style="margin:0">所得類別</p>
+      <div class="w chips" role="group" aria-label="所得類別">
+        <label class="chip"><input type="radio" name="itype" value="50"><span>50 薪資所得</span></label>
+        <label class="chip"><input type="radio" name="itype" value="9A" checked><span>9A 執行業務所得</span></label>
+        <label class="chip"><input type="radio" name="itype" value="9B"><span>9B 稿費／版稅／演講鐘點費</span></label>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>領款金額</legend>
+    <div class="g">
+      <label class="f w">支領金額（新台幣，含稅）<input name="gross" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+      <div class="w calc" id="calc">
+        <div class="r"><span id="taxLbl">代扣所得稅</span><b id="taxV">0</b></div>
+        <label class="ov"><input type="checkbox" name="taxMan"> 手動調整 <input type="number" name="taxIn" min="0" step="1" disabled></label>
+        <div class="r"><span id="nhiLbl">二代健保補充保費</span><b id="nhiV">0</b></div>
+        <label class="ov"><input type="checkbox" name="nhiMan"> 手動調整 <input type="number" name="nhiIn" min="0" step="1" disabled></label>
+        <div class="r net"><span>支領淨額</span><b id="netV">0</b></div>
+      </div>
+      <div class="w chips" role="group" aria-label="付款方式">
+        <label class="chip"><input type="radio" name="pay" value="cash"><span>現金</span></label>
+        <label class="chip"><input type="radio" name="pay" value="bank" checked><span>匯款</span></label>
+      </div>
+      <label class="f bank">銀行／分行<input name="bank" placeholder="例：臺灣銀行 城中分行"></label>
+      <label class="f bank">戶名<input name="acctName"></label>
+      <label class="f w bank">帳號<input name="acct" inputmode="numeric"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>領款人簽章</legend>
+    <p class="sub">在下方框內用滑鼠、觸控筆或手指簽名</p>
+    <div class="pad"><canvas id="sig" aria-label="簽名板"></canvas><div class="base"></div><div class="hint" id="sigHint">請在此簽名</div></div>
+    <div class="row"><button type="button" class="btn" id="undo">復原一筆</button><button type="button" class="btn" id="clr">清除簽名</button>
+      <label class="tick">筆色 <select name="ink" style="min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--panel)"><option value="#111">黑</option><option value="#1a3fa0">藍</option></select></label></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>身分證（居留證／護照）影本</legend>
+    <div class="ups">
+      <label class="up" id="upF"><span>點選上傳正面</span><input type="file" accept="image/*" data-side="front"></label>
+      <label class="up" id="upB"><span>點選上傳反面</span><input type="file" accept="image/*" data-side="back"></label>
+    </div>
+    <div class="g" style="margin-top:12px">
+      <label class="f w">影本浮水印文字（留空則不加）<input name="wm" value="僅供本報酬單扣繳申報使用"></label>
+    </div>
+  </fieldset>
+</form>
+
+<style>
+.pv{position:sticky;top:110px;background:var(--desk);padding:clamp(16px,2.4vw,32px);border-radius:2px}
+@media(max-width:900px){.pv{position:static}}
+.pvh{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;letter-spacing:.12em;color:light-dark(#555,#888);margin:0 0 12px;font-weight:500}
+.frame{position:relative;overflow:hidden;box-shadow:0 1px 1px rgba(0,0,0,.08),0 8px 18px rgba(0,0,0,.12),0 28px 60px rgba(0,0,0,.16);margin:0 auto;max-width:794px}
+.scaler{width:794px;transform-origin:0 0}
+/* ===== A4 sheet：座標依原始 PDF 等比換算（794×1123px），全部黑體 ===== */
+.sheet{width:794px;height:1123px;background:#fff;color:#000;position:relative;overflow:hidden;font:400 11.5px/16px "Noto Sans TC","Noto Sans CJK TC","Source Han Sans TC","思源黑體","PingFang TC","Heiti TC","Microsoft JhengHei","微軟正黑體",sans-serif}
+.sheet .a{position:absolute;white-space:nowrap;line-height:16px}
+.sheet .b{font-weight:700}
+.sheet .h{position:absolute;left:38px;right:38px;background:#000}
+.sheet .u{position:absolute;height:0;border-top:.8px solid #000}
+.sheet .g{position:absolute;height:0;border-top:.8px solid #8c8c8c}
+.sheet .v{font-size:12.5px;font-weight:500;color:#000}
+.sheet .r{text-align:right}
+.sheet .sm{font-size:9px;font-weight:400}
+.sheet .cb{position:absolute;display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:16px}
+.sheet .cb i{width:10px;height:10px;border:.9px solid #000;position:relative;flex:none}
+.sheet .cb.on i::after{content:"";position:absolute;left:2.6px;top:-1.5px;width:3.6px;height:8px;border-right:1.6px solid #000;border-bottom:1.6px solid #000;transform:rotate(40deg)}
+.sheet .addr{position:absolute;left:325px;width:426px;line-height:25px;font-size:12.5px;font-weight:500;white-space:normal;overflow:hidden;max-height:50px;word-break:break-all}
+.sheet .band{position:absolute;left:38px;right:38px;background:#e6e6e6}
+.sheet .nt{font-weight:400;font-size:9.5px;color:#444;margin-left:2px}
+.sheet .fine{position:absolute;left:42px;font-size:8px;line-height:15px;color:#000;white-space:nowrap}
+.sheet .idb{position:absolute;top:852px;width:301px;height:205px;border:.9px solid #9a9a9a;border-radius:13px;overflow:hidden;background:#fff}
+.sheet .idb img{width:100%;height:100%;display:block}
+.sheet .idb .lb{position:absolute;left:15px;bottom:10px;font-weight:700;line-height:16px;background:rgba(255,255,255,.85);padding:0 3px;border-radius:2px}
+.sheet .sig{position:absolute;left:548px;width:156px;height:58px;display:flex;align-items:flex-end;justify-content:center}
+.sheet .sig img{max-width:100%;max-height:58px}
+</style>
+<section class="pv" aria-label="A4 預覽">
+  <p class="pvh"><span>即時預覽</span><span id="pvInfo">A4 · 210 × 297 mm</span></p>
+  <div class="frame" id="frame"><div class="scaler" id="scaler"><div class="sheet" id="sheet"></div></div></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), F=$('#form');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+F.fillDate.value=today();
+const img={front:null,back:null}, proc={front:'',back:''};
+let sigURL='';
+
+function val(){
+  const o={};for(const el of F.elements){if(!el.name)continue;
+    if(el.type==='radio'){if(el.checked)o[el.name]=el.value}
+    else if(el.type==='checkbox')o[el.name]=el.checked;
+    else o[el.name]=el.value.trim()}
+  return o}
+
+const m=n=>n.toLocaleString('zh-TW');
+const ITYPES=[['50','50 薪資所得'],['9A','9A 執行業務所得'],['9B','9B 稿費 / 版稅 / 演講鐘點費']];
+const NHI_SAL=29500; /* 兼職薪資二代健保門檻：基本工資 */
+
+function calc(o){
+  const g=Math.max(0,Math.floor(Number(o.gross)||0));
+  const res=o.nat!=='fn', t=o.itype||'9A';
+  let rate=0,tn='';
+  if(res){
+    const th=t==='50'?40001:20001, r=t==='50'?.05:.10;
+    if(g>=th){rate=r;tn=`達 ${m(th)} 元，代扣繳 ${(r*100).toFixed(2)}%`}else tn=`未達 ${m(th)} 元，免扣繳`;
+  }else{
+    if(t==='9B'&&g<=5000){tn='非居住者未逾 5,000 元，免扣繳'}
+    else{rate=t==='50'?.18:.20;tn=`非居住者，代扣繳 ${(rate*100).toFixed(2)}%`}
+  }
+  let tax=Math.round(g*rate);
+  if(o.taxMan){tax=Math.max(0,Math.floor(Number(o.taxIn)||0));tn='手動調整'}
+  const nth=t==='50'?NHI_SAL:20000;let nhi=0,nn;
+  if(!res)nn='非居住者，免扣繳';
+  else if(g>=nth){nhi=Math.round(Math.min(g,10000000)*.0211);nn=`達 ${m(nth)} 元，代扣繳 2.11%`}
+  else nn=`未達 ${m(nth)} 元，免扣繳`;
+  if(o.nhiMan){nhi=Math.max(0,Math.floor(Number(o.nhiIn)||0));nn='手動調整'}
+  return{g,tax,nhi,net:g-tax-nhi,tn,nn}}
+
+function idCheck(id){
+  if(!id)return'';id=id.toUpperCase();
+  if(!/^[A-Z][1289]\d{8}$/.test(id))return'身分證／新式居留證號格式應為 1 個英文字母加 9 位數字';
+  const L='ABCDEFGHJKLMNPQRSTUVXYWZIO';const v=L.indexOf(id[0])+10;
+  let sum=Math.floor(v/10)+(v%10)*9;for(let i=1;i<9;i++)sum+=Number(id[i])*(9-i);sum+=Number(id[9]);
+  return sum%10?'檢查碼不符，請再確認號碼是否正確':''}
+
+/* ---- A4 sheet builder (positions from original PDF @150dpi × 0.64) ---- */
+const T=(x,y,h,c='',st='')=>`<div class="a ${c}" style="left:${x}px;top:${y-8}px;${st}">${h}</div>`;
+const TR=(x,y,h,c='',st='')=>`<div class="a r ${c}" style="right:${794-x}px;top:${y-8}px;${st}">${h}</div>`;
+const TC=(x1,x2,y,h,c='',st='')=>`<div class="a ${c}" style="left:${x1}px;width:${x2-x1}px;text-align:center;top:${y-8}px;overflow:hidden;${st}">${h}</div>`;
+const fz=(t,w,base=11.5)=>{const n=[...String(t||'')].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.55),0);return `font-size:${n?Math.max(7.5,Math.min(base,(w-4)/n)).toFixed(1):base}px`};
+const H=(y,t=2.6)=>`<div class="h" style="top:${y-t/2}px;height:${t}px"></div>`;
+const U=(x1,x2,y,c='u')=>`<div class="${c}" style="left:${x1}px;width:${x2-x1}px;top:${y}px"></div>`;
+const C=(x,y,on,t)=>`<div class="cb ${on?'on':''}" style="left:${x}px;top:${y-8}px"><i></i><span>${t}</span></div>`;
+/* 大項標題：淺灰色塊、垂直置中，色塊底緣接粗黑線 */
+const BAND=(y,t)=>`<div class="band" style="top:${y}px;height:30.6px"></div>`+H(y)+H(y+30.6)+T(46,y+14,t,'b','font-size:14px');
+function ymd(s,era){if(!s)return['','',''];const[y,m,d]=s.split('-').map(Number);return[String(era==='roc'?y-1911:y),String(m),String(d)]}
+function dateAt(s,era,xs,y){const v=ymd(s,era);return v.map((t,i)=>TR(xs[i]-5,y,esc(t),'v')).join('')}
+
+function sheet(o,c){
+  const bank=o.pay==='bank';
+  /* 金額列：左邊標題＋說明，右邊「新台幣 ○○ 元」 */
+  const row=(y,sign,label,note,v,bold)=>
+    T(42,y,sign,'',bold?'font-weight:700':'')+T(56,y,label+(note?`<span class="nt">（${note}）</span>`:''),bold?'b':'')+
+    T(352,y,'新台幣')+TR(452,y-1,v,'v',bold?'font-weight:700;font-size:13.5px':'')+T(456,y,'元');
+  const bk=(y,l,v,st='')=>T(500,y,l)+U(548,753,y+7)+T(551,y-1,esc(v),'v','font-size:11.5px;'+st);
+  return [
+  T(38,47,'執行業務報酬單','b','font-size:17px;line-height:22px;top:36px'),
+  T(417,79,'填表日期：'),T(512,79,'年'),T(550,79,'月'),T(590,79,'日'),dateAt(o.fillDate,o.era,[512,550,590],78),
+  T(637,79,'單號：'),U(671,753,86),T(674,78,esc(o.no),'v'),
+
+  BAND(94.4,'領款人基本資料'),
+  `<div style="position:absolute;left:250px;top:125px;width:.9px;height:208px;background:#000"></div>`,
+  T(42,147,'姓名','b'),U(68,227,180),TC(68,227,171,esc(o.name),'v',fz(o.name,155,14)),
+  C(42,269,o.nat==='tw','本國籍'),C(42,292,o.nat==='f183','外國籍　<span class="sm">在台滿183天</span>'),C(42,315,o.nat==='fn','外國籍　<span class="sm">在台未滿183天</span>'),
+  T(267,147,'身分證字號'),U(337,485,154),T(341,145,esc((o.idno||'').toUpperCase()),'v','letter-spacing:.06em'),
+  T(501,147,'聯絡電話'),U(557,753,154),T(561,145,esc(o.phone),'v'),
+  T(267,175,'居留證 / 護照 NO.'),U(367,753,185),T(371,176,esc(o.passport),'v'),
+  T(267,213,'戶籍地址'),U(323,753,219),U(323,753,244),`<div class="addr" style="top:198px">${esc(o.addr1)}</div>`,
+  T(267,268,'通訊地址'),U(323,753,274),U(323,753,299),`<div class="addr" style="top:253px">${o.same?'':esc(o.addr2)}</div>`,
+  C(323,315,!!o.same,'同戶籍地址'),
+  H(333),
+
+  BAND(333,'勞務內容'),
+  T(42,399,'專案名稱（下稱「本專案」）：','b'),U(188,512,411),T(192,401,esc(o.project),'v',fz(o.project,316,12.5)+';max-width:318px;overflow:hidden'),
+  T(524,399,'專案代號：'),U(587,753,411),T(591,401,esc(o.code),'v'),
+  T(42,440,'期間：'),T(80,440,'自','b'),T(131,440,'年'),T(173,440,'月'),T(214,440,'日'),dateAt(o.from,o.era,[131,173,214],439),
+  T(259,440,'至','b'),T(306,440,'年'),T(346,440,'月'),T(388,440,'日'),dateAt(o.to,o.era,[306,346,388],439),
+  T(42,474,'所得類別：'),
+  C(104,474,o.itype==='50',ITYPES[0][1]),C(212,474,o.itype==='9A',ITYPES[1][1]),C(345,474,o.itype==='9B',ITYPES[2][1]),
+  H(502),
+
+  BAND(502,'領款金額'),
+  row(568,'','支領金額','',m(c.g),1),U(38,470,581,'g'),
+  row(594,'－','代扣所得稅',c.tn,m(c.tax)),
+  row(616,'－','二代健保補充保費',c.nn,m(c.nhi)),U(38,470,629,'g'),
+  row(643,'＝','支領淨額','',m(c.net),1),
+  T(500,568,'付款方式：'),C(562,568,o.pay==='cash','現金'),C(614,568,bank,'匯款'),
+  bk(594,'銀行分行',o.bank),bk(616,'戶名',o.acctName),bk(638,'帳號',o.acct,'letter-spacing:.04em'),
+  T(500,659,'註：請附存摺影本（匯款將扣除相關匯費）','','font-size:10.5px'),
+  `<div class="fine" style="top:672px">本國籍應扣繳稅額≤ 2,000 者不預先扣繳。固定薪資（50）：查表（起扣點 84,501）非固定薪資（50）：5%（起扣點 40,001）執行業務報酬（9A）：10%（起扣點 20,001）<br>租賃所得（51）：10%（起扣點 20,001）機會中獎獎金（91）：10%（起扣點 20,001）</div>`,
+  H(714),
+
+  T(500,766,'領款人：','b'),`<div class="sig" style="top:718px">${sigURL?`<img src="${sigURL}" alt="">`:''}</div>`,U(548,705,776),T(709,766,'（簽章）','b'),
+  H(796),
+
+  BAND(796,'身分證（居留證 / 護照）影本黏貼處'),
+  `<div class="idb" style="left:63px">${proc.front?`<img src="${proc.front}" alt="">`:''}<span class="lb">正面</span></div>`,
+  `<div class="idb" style="left:429px">${proc.back?`<img src="${proc.back}" alt="">`:''}<span class="lb">反面</span></div>`
+  ].join('')}
+
+function render(){
+  const o=val(), c=calc(o);
+  if(o.same){F.addr2.value=o.addr1;o.addr2=o.addr1}
+  F.addr2.disabled=!!o.same;
+  F.taxIn.disabled=!o.taxMan;F.nhiIn.disabled=!o.nhiMan;
+  if(!o.taxMan)F.taxIn.value=c.tax; if(!o.nhiMan)F.nhiIn.value=c.nhi;
+  document.querySelectorAll('.bank').forEach(e=>e.style.display=o.pay==='bank'?'':'none');
+  $('#taxLbl').textContent=`代扣所得稅（${c.tn}）`;$('#nhiLbl').textContent=`二代健保補充保費（${c.nn}）`;
+  $('#taxV').textContent=m(c.tax);$('#nhiV').textContent=m(c.nhi);$('#netV').textContent=m(c.net);
+  $('#idWarn').textContent=idCheck(o.idno);
+  $('#sheet').innerHTML=sheet(o,c);
+}
+
+/* ---- preview scaling ---- */
+const frame=$('#frame'),scaler=$('#scaler');
+const fit=()=>{const w=frame.clientWidth||794;const s=Math.min(1,w/794);scaler.style.transform=`scale(${s})`;frame.style.height=(1123*s)+'px'};
+const ro=new ResizeObserver(fit);ro.observe(frame);
+
+/* ---- ID images: fit into box + watermark ---- */
+function procImg(side){
+  const im=img[side];if(!im){proc[side]='';return}
+  const box=$('#sheet .idb');const W=Math.round((box?.clientWidth||345)*2.5),H=Math.round((box?.clientHeight||220)*2.5);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const r=Math.min((W-20)/im.width,(H-20)/im.height);const w=im.width*r,h=im.height*r;
+  x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  const t=F.wm.value.trim();
+  if(t){x.save();x.translate(W/2,H/2);x.rotate(-Math.PI/9);x.font=`700 ${Math.round(W/22)}px "Noto Sans TC",sans-serif`;
+    x.fillStyle='rgba(0,0,0,.28)';x.textAlign='center';x.textBaseline='middle';
+    const gap=Math.round(W/7.5);for(let k=-3;k<=3;k++)x.fillText(t,0,k*gap);x.restore()}
+  proc[side]=cv.toDataURL('image/jpeg',.9)}
+document.querySelectorAll('.up input').forEach(inp=>inp.addEventListener('change',()=>{
+  const f=inp.files[0];if(!f)return;const side=inp.dataset.side;const url=URL.createObjectURL(f);const im=new Image();
+  im.onload=()=>{img[side]=im;procImg(side);showUp(side,url);render()};
+  im.onerror=()=>toast('無法讀取這張圖片，請改用 JPG 或 PNG');im.src=url}));
+function showUp(side,url){
+  const lab=side==='front'?$('#upF'):$('#upB');const inp=lab.querySelector('input');
+  lab.querySelectorAll('img,.x,span').forEach(e=>e.remove());
+  if(url){const i=new Image();i.src=url;i.alt='';lab.prepend(i);
+    const b=document.createElement('button');b.type='button';b.className='x';b.textContent='移除';
+    b.addEventListener('click',e=>{e.preventDefault();img[side]=null;proc[side]='';inp.value='';showUp(side,'');render()});lab.appendChild(b)}
+  else{const s=document.createElement('span');s.textContent=side==='front'?'點選上傳正面':'點選上傳反面';lab.prepend(s)}}
+
+/* ---- signature pad ---- */
+const cv=$('#sig'),cx=cv.getContext('2d');let strokes=[],cur=null;
+function sizePad(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);cx.setTransform(d,0,0,d,0,0);draw()}
+function line(c,pts,col){c.strokeStyle=col;c.lineCap='round';c.lineJoin='round';
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];c.lineWidth=b.w;c.beginPath();
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;c.moveTo(a.mx??a.x,a.my??a.y);c.quadraticCurveTo(a.x,a.y,mx,my);c.stroke();b.mx=mx;b.my=my}
+  if(pts.length===1){c.fillStyle=col;c.beginPath();c.arc(pts[0].x,pts[0].y,pts[0].w/2,0,7);c.fill()}}
+function draw(){const r=cv.getBoundingClientRect();cx.clearRect(0,0,r.width,r.height);
+  for(const s of strokes)line(cx,s.map(p=>({x:p.x,y:p.y,w:p.w})),F.ink.value);$('#sigHint').style.display=strokes.length?'none':''}
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=pos(e);cur=[{...p,w:2.6,t:e.timeStamp}];strokes.push(cur);draw()});
+cv.addEventListener('pointermove',e=>{if(!cur)return;const p=pos(e),l=cur[cur.length-1];const d=Math.hypot(p.x-l.x,p.y-l.y);if(d<1.2)return;
+  const v=d/Math.max(1,e.timeStamp-l.t);const pr=e.pressure&&e.pointerType==='pen'?e.pressure:null;
+  const w=pr?1.2+pr*3.2:Math.max(1.3,Math.min(3.4,3.6-v*1.1));cur.push({...p,w:l.w*.6+w*.4,t:e.timeStamp});draw()});
+const end=()=>{if(!cur)return;cur=null;exportSig()};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('pointerleave',end);
+function exportSig(){
+  if(!strokes.length){sigURL='';render();return}
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of strokes)for(const p of s){x0=Math.min(x0,p.x-p.w);y0=Math.min(y0,p.y-p.w);x1=Math.max(x1,p.x+p.w);y1=Math.max(y1,p.y+p.w)}
+  const k=4,pdg=4,W=Math.ceil(x1-x0+pdg*2),H=Math.ceil(y1-y0+pdg*2);const c=document.createElement('canvas');c.width=W*k;c.height=H*k;
+  const g=c.getContext('2d');g.scale(k,k);g.translate(pdg-x0,pdg-y0);for(const s of strokes)line(g,s.map(p=>({x:p.x,y:p.y,w:p.w})),F.ink.value);
+  sigURL=c.toDataURL('image/png');render()}
+$('#undo').addEventListener('click',()=>{strokes.pop();draw();exportSig()});
+$('#clr').addEventListener('click',()=>{strokes=[];draw();exportSig()});
+new ResizeObserver(sizePad).observe(cv);
+
+/* ---- events ---- */
+F.addEventListener('input',e=>{if(e.target.name==='wm'){procImg('front');procImg('back')}if(e.target.name==='ink'){draw();exportSig();return}render()});
+F.addEventListener('change',e=>{if(e.target.name==='ink'){draw();exportSig()}else render()});
+$('#reset').addEventListener('click',()=>{
+  const b=$('#reset');if(b.dataset.armed){F.reset();F.fillDate.value=today();strokes=[];draw();sigURL='';
+    for(const s of['front','back']){img[s]=null;proc[s]='';showUp(s,'')}document.querySelectorAll('.up input').forEach(i=>i.value='');
+    b.textContent='清除全部';delete b.dataset.armed;render();toast('已清除所有資料');return}
+  b.dataset.armed=1;b.textContent='再按一次確認清除';setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent='清除全部'}},3000)});
+
+let tT;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),3200)}
+
+/* ---- PDF ---- */
+let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
+$('#pdf').addEventListener('click',async()=>{
+  const b=$('#pdf');if(!window.html2canvas||!window.jspdf){toast('PDF 元件尚未載入，請確認網路連線後重新整理');return}
+  b.disabled=true;b.textContent='產生中…';
+  try{
+    await document.fonts?.ready;
+    const shot=await html2canvas($('#sheet'),{scale:2.5,backgroundColor:'#ffffff',useCORS:true,logging:false,
+      onclone:d=>{const s=d.getElementById('scaler');s.style.transform='none';d.getElementById('frame').style.height='1123px'}});
+    const pdf=new jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4',compress:true});
+    pdf.addImage(shot.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);
+    const o=val();pdf.setProperties({title:'執行業務報酬單'+(o.name?' - '+o.name:'')});
+    const name=`執行業務報酬單_${(o.name||'未命名').replace(/[\\/:*?"<>|]/g,'')}_${(o.fillDate||today()).replace(/-/g,'')}.pdf`;
+    const blob=pdf.output('blob');
+    if(dl){try{await dl.save({filename:name,data:blob});toast('PDF 已下載')}
+      catch(err){toast(err?.code==='declined'?'已取消下載':'無法下載：'+(err?.message||err?.code||''))}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('PDF 已下載')}
+  }catch(err){toast('產生 PDF 時發生錯誤：'+(err?.message||err))}
+  finally{b.disabled=false;b.textContent='下載 PDF'}});
+
+render();fit();
+}
+</script>
+</body>
+</html>

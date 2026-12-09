@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具箱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f2,#0e0e0e);--panel:light-dark(#fff,#181818);--ink:light-dark(#111,#ededed);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d6d6d6,#333);--band:light-dark(#e6e6e6,#262626)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{padding:48px max(5vw,20px) 22px;border-bottom:3px solid var(--ink);max-width:1100px;margin:0 auto}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:.06em}
+header p{margin:10px 0 0;color:var(--mut);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:32px max(5vw,20px) 64px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px}
+a.card{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:var(--panel);border-top:3px solid var(--ink);transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.12)}
+a.card:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.card .t{background:var(--band);padding:10px 16px;font-weight:700;font-size:17px;letter-spacing:.04em}
+.card .d{padding:14px 16px 6px;color:var(--mut);font-size:14px;flex:1}
+.card .go{padding:10px 16px 16px;font-size:13px;font-weight:500;letter-spacing:.08em}
+.card .go::after{content:" →"}
+footer{max-width:1100px;margin:0 auto;padding:0 max(5vw,20px) 40px;color:var(--mut);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>工具箱</h1>
+  <p>所有工具都在你的瀏覽器中執行，填寫的資料不會上傳</p>
+</header>
+<main>
+  <div class="list">
+    <a class="card" href="labor-form/">
+      <div class="t">執行業務報酬單</div>
+      <div class="d">線上填寫勞務報酬單、自動試算代扣所得稅與二代健保、手寫簽名並附身分證影本，產生 A4 PDF。</div>
+      <div class="go">開啟</div>
+    </a>
+  </div>
+</main>
+<footer>新增工具時，會自動列在這裡。</footer>
+</body>
+</html>

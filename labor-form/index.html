@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>執行業務報酬單產生器</title>
-<meta name="claude:search" content="線上填寫執行業務報酬單（勞務報酬單）並產生 A4 PDF 的工具。左側填寫領款人資料、勞務內容與金額，自動試算代扣所得稅與二代健保補充保費、轉成國字大寫，可在手寫板上簽名並附上身分證影本。右側即時預覽 A4 版面，所有資料只在瀏覽器內處理。">
+<title>仰角視覺整合 勞務報酬單</title>
+<meta name="claude:search" content="線上填寫勞務報酬單（執行業務報酬單）並產生 A4 PDF 的工具。左側填寫領款人資料、勞務內容與金額，自動試算代扣所得稅與二代健保補充保費、轉成國字大寫，可在手寫板上簽名並附上身分證影本。右側即時預覽 A4 版面，所有資料只在瀏覽器內處理。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -27,7 +27,8 @@ button,input,select{font:inherit;color:inherit}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding:22px max(3vw,16px) 18px;background:var(--bg);border-bottom:3px solid var(--ink);position:sticky;top:0;z-index:5}
 .top h1{margin:0;font:700 clamp(24px,3vw,32px)/1.1 inherit;letter-spacing:.04em}
 .top p{margin:6px 0 0;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:8px}
-.top p::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.top p:not(.co)::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.top p.co{margin-top:8px;color:var(--ink);font-weight:500;letter-spacing:.02em}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .btn{min-height:44px;padding:0 20px;border-radius:2px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:500;letter-spacing:.04em;transition:background .15s,color .15s}
 .btn:hover{background:var(--band)}
@@ -39,7 +40,7 @@ button,input,select{font:inherit;color:inherit}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.top{position:static}}
 </style>
 <header class="top">
-  <div><h1>執行業務報酬單</h1><p>資料只在你的瀏覽器中處理，不會上傳到任何伺服器</p></div>
+  <div><h1>仰角視覺整合　勞務報酬單</h1><p>資料只在你的瀏覽器中處理，不會上傳到任何伺服器</p></div>
   <div class="acts">
     <button class="btn" id="reset" type="button">清除全部</button>
     <button class="btn pri" id="pdf" type="button">下載 PDF</button>
@@ -138,8 +139,6 @@ input::placeholder{color:light-dark(#b3b3b3,#555)}
     <legend>勞務內容</legend>
     <div class="g">
       <label class="f w">專案名稱<input name="project"></label>
-      <label class="f">專案代號<input name="code"></label>
-      <span></span>
       <label class="f">期間起<input type="date" name="from"></label>
       <label class="f">期間迄<input type="date" name="to"></label>
       <p class="sub w" style="margin:0">所得類別</p>
@@ -160,7 +159,7 @@ input::placeholder{color:light-dark(#b3b3b3,#555)}
         <label class="ov"><input type="checkbox" name="taxMan"> 手動調整 <input type="number" name="taxIn" min="0" step="1" disabled></label>
         <div class="r"><span id="nhiLbl">二代健保補充保費</span><b id="nhiV">0</b></div>
         <label class="ov"><input type="checkbox" name="nhiMan"> 手動調整 <input type="number" name="nhiIn" min="0" step="1" disabled></label>
-        <div class="r net"><span>支領淨額</span><b id="netV">0</b></div>
+        <div class="r net"><span>應付淨額</span><b id="netV">0</b></div>
       </div>
       <div class="w chips" role="group" aria-label="付款方式">
         <label class="chip"><input type="radio" name="pay" value="cash"><span>現金</span></label>
@@ -293,14 +292,15 @@ function dateAt(s,era,xs,y){const v=ymd(s,era);return v.map((t,i)=>TR(xs[i]-5,y,
 function sheet(o,c){
   const bank=o.pay==='bank';
   /* 金額列：左邊標題＋說明，右邊「新台幣 ○○ 元」 */
-  const row=(y,sign,label,note,v,bold)=>
-    T(42,y,sign,'',bold?'font-weight:700':'')+T(56,y,label+(note?`<span class="nt">（${note}）</span>`:''),bold?'b':'')+
-    T(352,y,'新台幣')+TR(452,y-1,v,'v',bold?'font-weight:700;font-size:13.5px':'')+T(456,y,'元');
+  const row=(y,sign,label,note,v,bold,big)=>
+    T(42,y,sign,'',(bold?'font-weight:700;':'')+(big?'font-size:14px':''))+T(big?60:56,y,label+(note?`<span class="nt">（${note}）</span>`:''),bold?'b':'',big?'font-size:15px':'')+
+    T(big?344:352,y,'新台幣','',big?'font-size:13px':'')+TR(big?448:452,y-1,v,'v',big?'font-weight:700;font-size:19px':bold?'font-weight:700;font-size:13.5px':'')+T(big?452:456,y,'元','',big?'font-size:13px':'');
   const bk=(y,l,v,st='')=>T(500,y,l)+U(548,753,y+7)+T(551,y-1,esc(v),'v','font-size:11.5px;'+st);
   return [
-  T(38,47,'執行業務報酬單','b','font-size:17px;line-height:22px;top:36px'),
-  T(417,79,'填表日期：'),T(512,79,'年'),T(550,79,'月'),T(590,79,'日'),dateAt(o.fillDate,o.era,[512,550,590],78),
-  T(637,79,'單號：'),U(671,753,86),T(674,78,esc(o.no),'v'),
+  T(38,47,'勞務報酬單','b','font-size:17px;line-height:22px;top:36px'),
+  T(38,74,'仰角視覺整合　｜　統編 25997538　｜　07-5552465　｜　touch@anglebrand.com','','font-size:10px;color:#333;letter-spacing:.02em'),
+  T(417,50,'填表日期：'),T(512,50,'年'),T(550,50,'月'),T(590,50,'日'),dateAt(o.fillDate,o.era,[512,550,590],49),
+  T(637,50,'單號：'),U(671,753,57),T(674,49,esc(o.no),'v'),
 
   BAND(94.4,'領款人基本資料'),
   `<div style="position:absolute;left:250px;top:125px;width:.9px;height:208px;background:#000"></div>`,
@@ -315,8 +315,7 @@ function sheet(o,c){
   H(333),
 
   BAND(333,'勞務內容'),
-  T(42,399,'專案名稱（下稱「本專案」）：','b'),U(188,512,411),T(192,401,esc(o.project),'v',fz(o.project,316,12.5)+';max-width:318px;overflow:hidden'),
-  T(524,399,'專案代號：'),U(587,753,411),T(591,401,esc(o.code),'v'),
+  T(42,399,'專案名稱（下稱「本專案」）：','b'),U(188,753,411),T(192,401,esc(o.project),'v',fz(o.project,556,12.5)+';max-width:558px;overflow:hidden'),
   T(42,440,'期間：'),T(80,440,'自','b'),T(131,440,'年'),T(173,440,'月'),T(214,440,'日'),dateAt(o.from,o.era,[131,173,214],439),
   T(259,440,'至','b'),T(306,440,'年'),T(346,440,'月'),T(388,440,'日'),dateAt(o.to,o.era,[306,346,388],439),
   T(42,474,'所得類別：'),
@@ -327,10 +326,9 @@ function sheet(o,c){
   row(568,'','支領金額','',m(c.g),1),U(38,470,581,'g'),
   row(594,'－','代扣所得稅',c.tn,m(c.tax)),
   row(616,'－','二代健保補充保費',c.nn,m(c.nhi)),U(38,470,629,'g'),
-  row(643,'＝','支領淨額','',m(c.net),1),
+  row(645,'＝','應付淨額','',m(c.net),1,1),
   T(500,568,'付款方式：'),C(562,568,o.pay==='cash','現金'),C(614,568,bank,'匯款'),
   bk(594,'銀行分行',o.bank),bk(616,'戶名',o.acctName),bk(638,'帳號',o.acct,'letter-spacing:.04em'),
-  T(500,659,'註：請附存摺影本（匯款將扣除相關匯費）','','font-size:10.5px'),
   `<div class="fine" style="top:672px">本國籍應扣繳稅額≤ 2,000 者不預先扣繳。固定薪資（50）：查表（起扣點 84,501）非固定薪資（50）：5%（起扣點 40,001）執行業務報酬（9A）：10%（起扣點 20,001）<br>租賃所得（51）：10%（起扣點 20,001）機會中獎獎金（91）：10%（起扣點 20,001）</div>`,
   H(714),
 
@@ -433,8 +431,8 @@ $('#pdf').addEventListener('click',async()=>{
       onclone:d=>{const s=d.getElementById('scaler');s.style.transform='none';d.getElementById('frame').style.height='1123px'}});
     const pdf=new jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4',compress:true});
     pdf.addImage(shot.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);
-    const o=val();pdf.setProperties({title:'執行業務報酬單'+(o.name?' - '+o.name:'')});
-    const name=`執行業務報酬單_${(o.name||'未命名').replace(/[\\/:*?"<>|]/g,'')}_${(o.fillDate||today()).replace(/-/g,'')}.pdf`;
+    const o=val();pdf.setProperties({title:'勞務報酬單'+(o.name?' - '+o.name:'')});
+    const name=`勞務報酬單_${(o.name||'未命名').replace(/[\\/:*?"<>|]/g,'')}_${(o.fillDate||today()).replace(/-/g,'')}.pdf`;
     const blob=pdf.output('blob');
     if(dl){try{await dl.save({filename:name,data:blob});toast('PDF 已下載')}
       catch(err){toast(err?.code==='declined'?'已取消下載':'無法下載：'+(err?.message||err?.code||''))}}
